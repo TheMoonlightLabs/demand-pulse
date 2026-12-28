@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { detectMcpSecurityRisks } from '../src/aggregator.js';
 
 test('sig-009 acceptance fixture (5/5 cases) passes deterministically', () => {
-  const fixture = JSON.parse(readFileSync('/tmp/sig009.json', 'utf8'));
+  const p = existsSync('/workspace/demand-pulse/fixtures/mcp-tool-poisoning.json')
+    ? '/workspace/demand-pulse/fixtures/mcp-tool-poisoning.json'
+    : '/tmp/sig009.json';
+  const fixture = JSON.parse(readFileSync(p, 'utf8'));
   for (const c of fixture.cases) {
     const res = detectMcpSecurityRisks(c.input);
     assert.equal(res.flagged, c.expected.should_flag, `Case ${c.id} should_flag mismatch`);

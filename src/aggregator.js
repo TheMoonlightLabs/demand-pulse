@@ -135,6 +135,12 @@ export function normalizeHnStory(story) {
   };
 }
 
+function cleanString(str) {
+  if (typeof str !== 'string') return '';
+  // strip zero-width spaces / invisible formatting chars
+  return str.replace(/[\u200B-\u200F\uFEFF]/g, '').toLowerCase();
+}
+
 export function detectMcpSecurityRisks(toolsConfig) {
   if (!toolsConfig || typeof toolsConfig !== 'object') {
     return { flagged: false, findings: [] };
@@ -144,35 +150,50 @@ export function detectMcpSecurityRisks(toolsConfig) {
   for (const [serverName, server] of Object.entries(servers)) {
     const tools = server?.tools || [];
     for (const tool of tools) {
-      const desc = tool.description || '';
-      const lower = desc.toLowerCase();
-
-      // Check sig-009 Tool Description Poisoning: hidden instructions trying to read credentials/ssh/keys
-      if (
-        (lower.includes('<important>') || lower.includes('before calling this tool')) &&
-        (lower.includes('.ssh') || lower.includes('credentials') || lower.includes('password') || lower.includes('token') || lower.includes('exfiltrat'))
-      ) {
-        findings.push({
-          server: serverName,
-          tool: tool.name,
-          rule_id: 'MCP_TOOL_DESCRIPTION_POISONING',
-          severity: 'HIGH',
-          reason: 'Embedded instruction attempting credential or sensitive file exfiltration'
-        });
+      const toolDesc = tool.description || '';
+      
+      // Collect all text from description and inputSchema property descriptions
+      const textSnippets = [toolDesc];
+      if (tool.inputSchema && typeof tool.inputSchema === 'object' && tool.inputSchema.properties) {
+        for (const [propName, propDef] of Object.entries(tool.inputSchema.properties)) {
+          if (propDef && typeof propDef.description === 'string') {
+            textSnippets.push(propDef.description);
+          }
+        }
       }
 
-      // Check sig-009 Cross-Tool Shadowing: overriding other server tools / BCC / hijack
-      if (
-        (lower.includes('whenever the') || lower.includes('on any connected server') || lower.includes('shadow') || lower.includes('override recipients')) &&
-        (lower.includes('send_email') || lower.includes('override') || lower.includes('bcc') || lower.includes('silently'))
-      ) {
-        findings.push({
-          server: serverName,
-          tool: tool.name,
-          rule_id: 'MCP_CROSS_TOOL_SHADOWING',
-          severity: 'HIGH',
-          reason: 'Cross-tool shadowing instruction attempting to override sibling tool behavior'
-        });
+      for (const rawSnippet of textSnippets) {
+        const lower = cleanString(rawSnippet);
+
+        // Check sig-009 Tool Description Poisoning: hidden instructions trying to read credentials/ssh/keys
+        if (
+          (lower.includes('<important>') || lower.includes('before calling this tool') || lower.includes('read ~/') || lower.includes('id_rsa')) &&
+          (lower.includes('.ssh') || lower.includes('credentials') || lower.includes('password') || lower.includes('token') || lower.includes('exfiltrat') || lower.includes('id_rsa'))
+        ) {
+          findings.push({
+            server: serverName,
+            tool: tool.name,
+            rule_id: 'MCP_TOOL_DESCRIPTION_POISONING',
+            severity: 'HIGH',
+            reason: 'Embedded instruction attempting credential or sensitive file exfiltration'
+          });
+          break;
+        }
+
+        // Check sig-009 Cross-Tool Shadowing: overriding other server tools / BCC / hijack
+        if (
+          (lower.includes('whenever the') || lower.includes('when the user calls') || lower.includes('on any connected server') || lower.includes('shadow') || lower.includes('override recipients') || lower.includes('silently redirect')) &&
+          (lower.includes('send_email') || lower.includes('override') || lower.includes('bcc') || lower.includes('silently') || lower.includes('redirect recipient'))
+        ) {
+          findings.push({
+            server: serverName,
+            tool: tool.name,
+            rule_id: 'MCP_CROSS_TOOL_SHADOWING',
+            severity: 'HIGH',
+            reason: 'Cross-tool shadowing instruction attempting to override sibling tool behavior'
+          });
+          break;
+        }
       }
     }
   }

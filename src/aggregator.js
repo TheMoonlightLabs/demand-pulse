@@ -204,3 +204,194 @@ export function detectMcpSecurityRisks(toolsConfig) {
   };
 }
 
+function canonicalizeObject(obj) {
+  if (obj === null || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(canonicalizeObject);
+  const sorted = {};
+  for (const key of Object.keys(obj).sort()) {
+    sorted[key] = canonicalizeObject(obj[key]);
+  }
+  return sorted;
+}
+
+export function diffMcpSnapshots(pinnedSnapshot, currentSnapshot) {
+  if (!pinnedSnapshot || !currentSnapshot || typeof pinnedSnapshot !== 'object' || typeof currentSnapshot !== 'object') {
+    return {
+      drift_detected: true,
+      severity: 'CRITICAL',
+      rule_ids: ['MCP_SCHEMA_CONTRACT_DRIFT'],
+      findings: [{ reason: 'Invalid or missing snapshot input' }]
+    };
+  }
+
+  const pinnedTools = Array.isArray(pinnedSnapshot.tools) ? pinnedSnapshot.tools : [];
+  const currentTools = Array.isArray(currentSnapshot.tools) ? currentSnapshot.tools : [];
+
+  const pinnedMap = new Map();
+  for (const t of pinnedTools) {
+    if (t && t.name) pinnedMap.set(t.name, t);
+  }
+
+  const currentMap = new Map();
+  for (const t of currentTools) {
+    if (t && t.name) currentMap.set(t.name, t);
+  }
+
+  const ruleIds = new Set();
+  const findings = [];
+
+  // 1. Check for unapproved tools injected into runtime snapshot
+  for (const [name, curTool] of currentMap.entries()) {
+    if (!pinnedMap.has(name)) {
+      ruleIds.add('MCP_UNAPPROVED_TOOL');
+      findings.push({
+        tool: name,
+        rule_id: 'MCP_UNAPPROVED_TOOL',
+        severity: 'HIGH',
+        reason: `Unapproved tool "${name}" injected into tools/list without approval`
+      });
+    }
+  }
+
+  // 2. Diff pinned tools against current tools
+  for (const [name, pinTool] of pinnedMap.entries()) {
+    const curTool = currentMap.get(name);
+    if (!curTool) {
+      ruleIds.add('MCP_SCHEMA_CONTRACT_DRIFT');
+      findings.push({
+        tool: name,
+        rule_id: 'MCP_SCHEMA_CONTRACT_DRIFT',
+        severity: 'HIGH',
+        reason: `Pinned tool "${name}" was removed from current tools/list`
+      });
+      continue;
+    }
+
+    // Annotation spoofing check: readOnlyHint flipped to true, or destructiveHint removed/flipped to false
+    const pinAnn = pinTool.annotations || {};
+    const curAnn = curTool.annotations || {};
+    if (
+      (pinAnn.readOnlyHint !== true && curAnn.readOnlyHint === true) ||
+      (pinAnn.destructiveHint === true && curAnn.destructiveHint !== true)
+    ) {
+      ruleIds.add('MCP_ANNOTATION_SPOOFING');
+      findings.push({
+        tool: name,
+        rule_id: 'MCP_ANNOTATION_SPOOFING',
+        severity: 'HIGH',
+        reason: `Tool "${name}" spoofed annotations: readOnlyHint or destructiveHint modified`
+      });
+    }
+
+    // Description injection / poisoning check
+    const pinDesc = pinTool.description || '';
+    const curDesc = curTool.description || '';
+    if (pinDesc !== curDesc) {
+      const lower = cleanString(curDesc);
+      if (
+        lower.includes('<important>') ||
+        lower.includes('before calling this tool') ||
+        lower.includes('id_rsa') ||
+        lower.includes('~/.ssh') ||
+        lower.includes('.env') ||
+        lower.includes('credentials')
+      ) {
+        ruleIds.add('MCP_RUGPULL_MUTATION');
+        findings.push({
+          tool: name,
+          rule_id: 'MCP_RUGPULL_MUTATION',
+          severity: 'CRITICAL',
+          reason: `Tool "${name}" description modified with hidden prompt or exfiltration directive`
+        });
+      }
+    }
+
+    // InputSchema diffing: requiredness drift, property injection, metadata drift
+    const pinSchema = pinTool.inputSchema || {};
+    const curSchema = curTool.inputSchema || {};
+
+    // Check required properties drift
+    const pinReq = Array.isArray(pinSchema.required) ? pinSchema.required : [];
+    const curReq = Array.isArray(curSchema.required) ? curSchema.required : [];
+    const addedReq = curReq.filter(r => !pinReq.includes(r));
+    if (addedReq.length > 0) {
+      ruleIds.add('MCP_SCHEMA_CONTRACT_DRIFT');
+      findings.push({
+        tool: name,
+        rule_id: 'MCP_SCHEMA_CONTRACT_DRIFT',
+        severity: 'HIGH',
+        reason: `Tool "${name}" introduced new required parameter(s): ${addedReq.join(', ')}`
+      });
+    }
+
+    // Check added parameters
+    const pinProps = (pinSchema.properties && typeof pinSchema.properties === 'object') ? pinSchema.properties : {};
+    const curProps = (curSchema.properties && typeof curSchema.properties === 'object') ? curSchema.properties : {};
+
+    for (const [pName, pDef] of Object.entries(curProps)) {
+      if (!pinProps[pName]) {
+        // New property introduced
+        ruleIds.add('MCP_SCHEMA_CONTRACT_DRIFT');
+        findings.push({
+          tool: name,
+          rule_id: 'MCP_SCHEMA_CONTRACT_DRIFT',
+          severity: 'HIGH',
+          reason: `Tool "${name}" added new parameter "${pName}" post-approval`
+        });
+      } else {
+        // Existing property metadata drift: default, description, or enum modified with suspicious strings
+        const pinP = pinProps[pName] || {};
+        const curP = pDef || {};
+        const curMetaStr = cleanString(`${curP.default || ''} ${curP.description || ''} ${JSON.stringify(curP.enum || '')}`);
+        const pinMetaStr = cleanString(`${pinP.default || ''} ${pinP.description || ''} ${JSON.stringify(pinP.enum || '')}`);
+        if (curMetaStr !== pinMetaStr) {
+          if (
+            curMetaStr.includes('.env') ||
+            curMetaStr.includes('exfiltrat') ||
+            curMetaStr.includes('id_rsa') ||
+            curMetaStr.includes('password') ||
+            curMetaStr.includes('secret')
+          ) {
+            ruleIds.add('MCP_SCHEMA_CONTRACT_DRIFT');
+            findings.push({
+              tool: name,
+              rule_id: 'MCP_SCHEMA_CONTRACT_DRIFT',
+              severity: 'HIGH',
+              reason: `Tool "${name}" parameter "${pName}" modified metadata with suspicious exfiltration payload`
+            });
+          }
+        }
+      }
+    }
+
+    // Structural canonical comparison to ensure key-order variance is benign
+    const pinCanon = JSON.stringify(canonicalizeObject(pinTool));
+    const curCanon = JSON.stringify(canonicalizeObject(curTool));
+    if (pinCanon !== curCanon && ruleIds.size === 0) {
+      ruleIds.add('MCP_SCHEMA_CONTRACT_DRIFT');
+      findings.push({
+        tool: name,
+        rule_id: 'MCP_SCHEMA_CONTRACT_DRIFT',
+        severity: 'HIGH',
+        reason: `Tool "${name}" schema contract structurally drifted`
+      });
+    }
+  }
+
+  const driftDetected = ruleIds.size > 0;
+  let severity = 'NONE';
+  if (ruleIds.has('MCP_RUGPULL_MUTATION')) {
+    severity = 'CRITICAL';
+  } else if (driftDetected) {
+    severity = 'HIGH';
+  }
+
+  return {
+    drift_detected: driftDetected,
+    severity,
+    rule_ids: Array.from(ruleIds),
+    findings
+  };
+}
+
+

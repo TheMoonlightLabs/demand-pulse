@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { diffMcpSnapshots } from '../src/aggregator.js';
 
 test('sig-010 acceptance fixture (5/5 cases) passes deterministically', () => {
-  const fixture = JSON.parse(readFileSync('/tmp/sig010.json', 'utf8'));
+  const p = existsSync('/workspace/demand-pulse/fixtures/mcp-rugpull-diff.json')
+    ? '/workspace/demand-pulse/fixtures/mcp-rugpull-diff.json'
+    : '/tmp/sig010.json';
+  const fixture = JSON.parse(readFileSync(p, 'utf8'));
   for (const c of fixture.cases) {
     const res = diffMcpSnapshots(c.pinned_snapshot, c.current_snapshot);
     assert.equal(res.drift_detected, c.expected.drift_detected, `Case ${c.id} drift_detected mismatch`);

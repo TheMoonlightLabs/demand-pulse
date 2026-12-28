@@ -653,6 +653,12 @@ export default {
 
     // HTML Web App UI
     if (url.pathname === '/' || url.pathname === '/index.html') {
+      if (method !== 'GET') {
+        return new Response(JSON.stringify({ ok: false, error: 'Method Not Allowed' }), {
+          status: 405,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
       return new Response(HTML_UI, {
         status: 200,
         headers: { 'Content-Type': 'text/html; charset=utf-8' }

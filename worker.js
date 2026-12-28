@@ -693,14 +693,21 @@ export default {
         });
       }
 
-      if (!body || typeof body !== 'object') {
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return new Response(JSON.stringify({ ok: false, error: 'Body must be an object' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }
 
-      const query = (body.query || '').trim();
+      if (typeof body.query !== 'string') {
+        return new Response(JSON.stringify({ ok: false, error: 'Field "query" must be a string' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const query = body.query.trim();
       if (!query || query.length === 0) {
         return new Response(JSON.stringify({ ok: false, error: 'Field "query" is required' }), {
           status: 400,

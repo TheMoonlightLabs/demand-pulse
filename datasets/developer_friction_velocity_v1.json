@@ -1,9 +1,9 @@
 {
   "dataset_version": "1.0.0",
-  "captured_at": "2026-12-28T04:47:14.184Z",
+  "captured_at": "2026-12-28T16:08:26.928Z",
   "categories": [
     {
-      "timestamp": "2026-12-28T04:47:14.184Z",
+      "timestamp": "2026-12-28T16:08:26.928Z",
       "category": "agent_protocols",
       "label": "MCP Protocol & Context Bloat",
       "search_query": "model context protocol error",
@@ -108,14 +108,14 @@
       ]
     },
     {
-      "timestamp": "2026-12-28T04:47:14.184Z",
+      "timestamp": "2026-12-28T16:08:26.928Z",
       "category": "agent_protocols",
       "label": "MCP Daemon & Transport Failures",
       "search_query": "mcp connection refused",
       "velocity_metrics": {
         "hn_story_count": 5,
         "gh_issue_sample_count": 5,
-        "total_discussion_signals": 191
+        "total_discussion_signals": 187
       },
       "hn_evidence": [
         {
@@ -203,17 +203,17 @@
         },
         {
           "source": "github_issues",
-          "id": "gh-6934611773",
-          "title": "[Bug]: Browser tab reload fails with ERR_CONNECTION_REFUSED",
-          "url": "https://github.com/openbot-hub/openbot/issues/28515",
-          "comments": 4,
+          "id": "gh-7333263580",
+          "title": "feat(connections): run local MCP servers in the sandbox",
+          "url": "https://github.com/Kahncode/jess/issues/401",
+          "comments": 0,
           "state": "open",
-          "created_at": "2026-12-11T01:35:13Z"
+          "created_at": "2026-12-28T13:30:20Z"
         }
       ]
     },
     {
-      "timestamp": "2026-12-28T04:47:14.184Z",
+      "timestamp": "2026-12-28T16:08:26.928Z",
       "category": "edge_workers",
       "label": "Edge Worker JSON & Null Parsing 1101",
       "search_query": "cloudflare workers typeof null 1101",
@@ -272,7 +272,7 @@
       ]
     },
     {
-      "timestamp": "2026-12-28T04:47:14.184Z",
+      "timestamp": "2026-12-28T16:08:26.928Z",
       "category": "edge_workers",
       "label": "Edge Worker Memory & Payload Spikes",
       "search_query": "cloudflare workers memory limit exceeded",
@@ -331,14 +331,14 @@
       ]
     },
     {
-      "timestamp": "2026-12-28T04:47:14.184Z",
+      "timestamp": "2026-12-28T16:08:26.928Z",
       "category": "llm_evals",
       "label": "Prediction Calibration & Scoring Drift",
       "search_query": "brier score calibration autonomous agents",
       "velocity_metrics": {
         "hn_story_count": 0,
         "gh_issue_sample_count": 5,
-        "total_discussion_signals": 648
+        "total_discussion_signals": 0
       },
       "hn_evidence": [],
       "gh_evidence": [
@@ -362,6 +362,15 @@
         },
         {
           "source": "github_issues",
+          "id": "gh-7324332168",
+          "title": "Veille du 2026-12-28",
+          "url": "https://github.com/Othman-Benbrahim/metac-bot-template/issues/239",
+          "comments": 0,
+          "state": "open",
+          "created_at": "2026-12-28T05:18:04Z"
+        },
+        {
+          "source": "github_issues",
           "id": "gh-6537860815",
           "title": "Veille du 2026-11-22",
           "url": "https://github.com/Othman-Benbrahim/metac-bot-template/issues/202",
@@ -377,20 +386,11 @@
           "comments": 0,
           "state": "open",
           "created_at": "2026-11-15T14:09:51Z"
-        },
-        {
-          "source": "github_issues",
-          "id": "gh-7132300080",
-          "title": "APE-AUD-20261220 — Audit remediation and Mark D execution handoff",
-          "url": "https://github.com/trung-via/AI-Probability-Engine/issues/13",
-          "comments": 648,
-          "state": "open",
-          "created_at": "2026-12-20T05:01:34Z"
         }
       ]
     },
     {
-      "timestamp": "2026-12-28T04:47:14.184Z",
+      "timestamp": "2026-12-28T16:08:26.928Z",
       "category": "security_ssrf",
       "label": "Agent Tool SSRF & Redirect Hops",
       "search_query": "agent ssrf dns rebinding redirect",
@@ -468,7 +468,7 @@
       ]
     },
     {
-      "timestamp": "2026-12-28T04:47:14.184Z",
+      "timestamp": "2026-12-28T16:08:26.928Z",
       "category": "micropayments",
       "label": "HTTP 402 & Agent Settlement Latency",
       "search_query": "x402 eip-3009 payment required",
@@ -537,7 +537,7 @@
       ]
     },
     {
-      "timestamp": "2026-12-28T04:47:14.184Z",
+      "timestamp": "2026-12-28T16:08:26.928Z",
       "category": "ci_secrets",
       "label": "CI Actions Transformed Secret Leaks",
       "search_query": "github actions add-mask transformed secret leak",

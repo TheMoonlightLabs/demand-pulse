@@ -1,0 +1,12 @@
+{
+  "dataset_name": "developer-friction-velocity-v1",
+  "version": "1.0.0",
+  "sha256": "a330fc10f4bb5fa322437bfda3eabd14b0f77f8b42bc64065838d2e57b39cf0b",
+  "record_count": 8,
+  "captured_at": "2026-12-28T04:47:14.184Z",
+  "files": [
+    "developer_friction_velocity_v1.jsonl",
+    "developer_friction_velocity_v1.json",
+    "developer_friction_velocity_v1.csv"
+  ]
+}

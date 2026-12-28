@@ -856,7 +856,7 @@ export default {
           });
         }
 
-        // 3. Check PKCE downgrade: OAuth 2.1 forbids 'plain' PKCE
+        // 3. Check PKCE downgrade: OAuth 2.1 forbids 'plain' PKCE and mandates 'S256'
         const challengeMethods = Array.isArray(as_metadata.code_challenge_methods_supported)
           ? as_metadata.code_challenge_methods_supported
           : [];
@@ -866,6 +866,14 @@ export default {
             rule_id: 'MCP_OAUTH_PKCE_PLAIN',
             severity: 'HIGH',
             reason: 'Authorization server advertises forbidden "plain" PKCE code_challenge_method alongside S256'
+          });
+        }
+        if (!challengeMethods.includes('S256')) {
+          ruleIds.add('MCP_OAUTH_PKCE_MISSING_S256');
+          findings.push({
+            rule_id: 'MCP_OAUTH_PKCE_MISSING_S256',
+            severity: 'HIGH',
+            reason: 'Authorization server omits mandatory S256 code challenge method'
           });
         }
 

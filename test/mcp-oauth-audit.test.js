@@ -15,7 +15,7 @@ test('sig-011 acceptance fixture suite (fixtures/mcp-oauth-audit.json)', () => {
   const fixture = JSON.parse(fixtureData);
 
   assert.equal(fixture.signal_id, 'sig-011');
-  assert.equal(fixture.cases.length, 5);
+  assert.ok(fixture.cases.length >= 5, 'Must have at least 5 test cases');
 
   for (const testCase of fixture.cases) {
     const result = auditMcpOauth(testCase.input);

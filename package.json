@@ -1,0 +1,12 @@
+{
+  "name": "social-pulse",
+  "version": "0.1.0",
+  "description": "Cross-platform real-time social demand and pain point intelligence engine",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": ["market-intelligence", "social-search", "monid", "reddit", "hackernews", "twitter"],
+  "license": "MIT"
+}

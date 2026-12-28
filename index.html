@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DemandPulse — Developer Friction Velocity Explorer</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-alt: #182232;
+      --border: #263449;
+      --text: #e6edf7;
+      --muted: #8fa3bf;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --good: #34d399;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 18px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+      gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 22px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.6rem; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 0.94rem; margin: 0; }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      display: inline-block; padding: 6px 11px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--panel);
+      color: var(--accent); text-decoration: none; font-size: 0.82rem; font-weight: 600;
+    }
+    .pill:hover { border-color: var(--accent); }
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px; margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; color: var(--text); }
+    .kpi .meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; font-family: ui-monospace, monospace; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px;
+    }
+    input, select {
+      background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    }
+    input { flex: 1; min-width: 200px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    tr.row { cursor: pointer; }
+    tr.row:hover { background: var(--panel-alt); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14); color: var(--accent);
+      font-size: 0.76rem; font-weight: 600; font-family: ui-monospace, monospace;
+    }
+    .num { font-family: ui-monospace, monospace; font-weight: 600; }
+    .evidence-box {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 16px; margin-top: 12px;
+    }
+    .ev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .ev-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .ev-list li { padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: 0.85rem; }
+    .ev-list li:last-child { border-bottom: none; }
+    .ev-list a { color: var(--accent); text-decoration: none; }
+    .ev-list a:hover { text-decoration: underline; }
+    .ev-meta { color: var(--muted); font-size: 0.76rem; font-family: ui-monospace, monospace; }
+    svg { width: 100%; height: auto; display: block; }
+    .err { color: #f87171; padding: 12px; background: rgba(248,113,113,0.1); border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>DemandPulse — Developer Friction Velocity Explorer</h1>
+        <p class="sub">Interactive explorer for <code>developer_friction_velocity_v1.jsonl</code> (HN Algolia + GitHub Issues).</p>
+      </div>
+      <div class="links">
+        <a class="pill" href="https://an-dex-demand-radar.moonlightlabs.workers.dev" target="_blank" rel="noopener">Live Worker</a>
+        <a class="pill" href="./datasets/manifest.json" target="_blank" rel="noopener">manifest.json</a>
+        <a class="pill" href="./datasets/developer_friction_velocity_v1.jsonl" target="_blank" rel="noopener">JSONL Dataset</a>
+        <a class="pill" href="https://github.com/TheMoonlightLabs/demand-pulse" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </header>
+
+    <div id="error" class="err" style="display:none;"></div>
+
+    <section class="kpis">
+      <div class="kpi"><div class="label">Categories</div><div class="val" id="kpi-cats">—</div><div class="meta">friction domains</div></div>
+      <div class="kpi"><div class="label">Total Signals</div><div class="val" id="kpi-signals">—</div><div class="meta">HN + GH discussions</div></div>
+      <div class="kpi"><div class="label">Dataset Version</div><div class="val" id="kpi-ver">—</div><div class="meta" id="kpi-sha">sha256: —</div></div>
+      <div class="kpi"><div class="label">Captured At</div><div class="val" id="kpi-date" style="font-size:1.05rem;">—</div><div class="meta">deterministic snapshot</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Discussion Signal Velocity by Category</h2>
+      <div id="chart"></div>
+    </section>
+
+    <section class="card">
+      <h2>Friction Categories &amp; Primary Evidence</h2>
+      <div class="controls">
+        <input id="q" type="search" placeholder="Filter by label, category, query, or evidence title..." />
+        <select id="cat"><option value="all">All categories</option></select>
+        <select id="sort">
+          <option value="total">Sort: Total Signals</option>
+          <option value="hn">Sort: HN Stories</option>
+          <option value="gh">Sort: GH Issues</option>
+        </select>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Label</th>
+            <th>Category</th>
+            <th>Query</th>
+            <th>HN</th>
+            <th>GH</th>
+            <th>Total Signals</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div id="drawer" class="evidence-box" style="display:none;"></div>
+    </section>
+  </div>
+
+  <script>
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let records = [];
+    let selectedIdx = null;
+
+    async function init() {
+      try {
+        const [mRes, dRes] = await Promise.all([
+          fetch('./datasets/manifest.json'),
+          fetch('./datasets/developer_friction_velocity_v1.jsonl')
+        ]);
+        if (!mRes.ok || !dRes.ok) throw new Error('Failed to load dataset files.');
+        const manifest = await mRes.json();
+        const text = await dRes.text();
+        records = text.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+
+        const totalSignals = records.reduce((a, r) => a + (r.velocity_metrics?.total_discussion_signals || 0), 0);
+        document.getElementById('kpi-cats').textContent = records.length;
+        document.getElementById('kpi-signals').textContent = totalSignals.toLocaleString();
+        document.getElementById('kpi-ver').textContent = 'v' + (manifest.version || '1.1.0');
+        document.getElementById('kpi-sha').textContent = 'sha256: ' + (manifest.sha256 || '').slice(0, 14) + '…';
+        document.getElementById('kpi-date').textContent = (manifest.captured_at || '').replace('T', ' ').slice(0, 19) + 'Z';
+
+        const cats = [...new Set(records.map(r => r.category))];
+        const catSel = document.getElementById('cat');
+        cats.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c; opt.textContent = c;
+          catSel.appendChild(opt);
+        });
+
+        renderChart(records);
+        renderTable();
+      } catch (err) {
+        const el = document.getElementById('error');
+        el.style.display = 'block';
+        el.textContent = 'Error loading dataset: ' + err.message;
+      }
+    }
+
+    function renderChart(items) {
+      const sorted = [...items].sort((a, b) => (b.velocity_metrics?.total_discussion_signals || 0) - (a.velocity_metrics?.total_discussion_signals || 0));
+      const maxVal = Math.max(1, ...sorted.map(r => r.velocity_metrics?.total_discussion_signals || 0));
+      const rowH = 34, labelW = 250, barMax = 520, w = 860, h = sorted.length * rowH + 16;
+      const bars = sorted.map((r, i) => {
+        const val = r.velocity_metrics?.total_discussion_signals || 0;
+        const bw = Math.max(4, Math.round((val / maxVal) * barMax));
+        const y = i * rowH + 10;
+        return `
+          <text x="0" y="${y + 16}" fill="#e6edf7" font-size="12" font-family="ui-sans-serif,system-ui">${esc(r.label.slice(0, 34))}</text>
+          <rect x="${labelW}" y="${y + 4}" width="${bw}" height="18" rx="4" fill="#38bdf8" opacity="0.88" />
+          <text x="${labelW + bw + 8}" y="${y + 17}" fill="#8fa3bf" font-size="12" font-family="ui-monospace,monospace">${val}</text>
+        `;
+      }).join('');
+      document.getElementById('chart').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Discussion signals bar chart">${bars}</svg>`;
+    }
+
+    function renderTable() {
+      const q = document.getElementById('q').value.trim().toLowerCase();
+      const cat = document.getElementById('cat').value;
+      const sort = document.getElementById('sort').value;
+
+      let filtered = records.filter(r => {
+        if (cat !== 'all' && r.category !== cat) return false;
+        if (!q) return true;
+        const hay = [r.label, r.category, r.search_query, ...(r.hn_evidence||[]).map(e=>e.title), ...(r.gh_evidence||[]).map(e=>e.title)].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      filtered.sort((a, b) => {
+        if (sort === 'hn') return (b.velocity_metrics?.hn_story_count || 0) - (a.velocity_metrics?.hn_story_count || 0);
+        if (sort === 'gh') return (b.velocity_metrics?.gh_issue_sample_count || 0) - (a.velocity_metrics?.gh_issue_sample_count || 0);
+        return (b.velocity_metrics?.total_discussion_signals || 0) - (a.velocity_metrics?.total_discussion_signals || 0);
+      });
+
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = filtered.map((r, i) => `
+        <tr class="row" data-idx="${i}">
+          <td><strong>${esc(r.label)}</strong></td>
+          <td><span class="badge">${esc(r.category)}</span></td>
+          <td><code>${esc(r.search_query)}</code></td>
+          <td class="num">${r.velocity_metrics?.hn_story_count ?? 0}</td>
+          <td class="num">${r.velocity_metrics?.gh_issue_sample_count ?? 0}</td>
+          <td class="num" style="color:var(--accent);">${r.velocity_metrics?.total_discussion_signals ?? 0}</td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('tr.row').forEach(tr => {
+        tr.addEventListener('click', () => showDrawer(filtered[Number(tr.dataset.idx)]));
+      });
+    }
+
+    function showDrawer(r) {
+      if (!r) return;
+      const drawer = document.getElementById('drawer');
+      drawer.style.display = 'block';
+      const hn = (r.hn_evidence || []).map(e => `<li><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a><div class="ev-meta">${e.points ?? 0} pts · ${e.comments ?? 0} comments</div></li>`).join('');
+      const gh = (r.gh_evidence || []).map(e => `<li><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a><div class="ev-meta">${esc(e.state)} · ${e.comments ?? 0} comments</div></li>`).join('');
+      drawer.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>${esc(r.label)}</strong>
+          <span class="badge">${esc(r.search_query)}</span>
+        </div>
+        <div class="ev-grid">
+          <div><h4 style="margin:10px 0 4px;font-size:0.85rem;color:var(--muted);">Hacker News Evidence</h4><ul class="ev-list">${hn || '<li>None</li>'}</ul></div>
+          <div><h4 style="margin:10px 0 4px;font-size:0.85rem;color:var(--muted);">GitHub Issues Evidence</h4><ul class="ev-list">${gh || '<li>None</li>'}</ul></div>
+        </div>
+      `;
+    }
+
+    ['q', 'cat', 'sort'].forEach(id => document.getElementById(id).addEventListener('input', renderTable));
+    init();
+  </script>
+</body>
+</html>

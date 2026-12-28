@@ -520,7 +520,9 @@ function extractPainPointTags(text) {
     { phrase: 'expensive', tag: 'pricing' },
     { phrase: 'tool poisoning', tag: 'mcp_security' },
     { phrase: 'cross-tool shadowing', tag: 'mcp_security' },
-    { phrase: 'description poisoning', tag: 'mcp_security' }
+    { phrase: 'description poisoning', tag: 'mcp_security' },
+    { phrase: 'rug-pull', tag: 'mcp_security' },
+    { phrase: 'annotation spoofing', tag: 'mcp_security' }
   ];
   const found = [];
   for (const t of triggers) {

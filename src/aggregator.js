@@ -1,0 +1,148 @@
+/**
+ * Core aggregator and normalizer for Social Pulse
+ */
+
+export function validatePulseRequest(body) {
+  if (!body || typeof body !== 'object') {
+    return { valid: false, error: 'Request body must be a JSON object' };
+  }
+  const { query, platforms, limit } = body;
+  if (!query || typeof query !== 'string') {
+    return { valid: false, error: 'Field "query" is required and must be a string' };
+  }
+  const trimmed = query.trim();
+  if (trimmed.length === 0) {
+    return { valid: false, error: 'Field "query" cannot be empty' };
+  }
+  if (trimmed.length > 120) {
+    return { valid: false, error: 'Field "query" exceeds maximum length of 120 characters' };
+  }
+
+  const validPlatforms = ['reddit', 'hackernews', 'x'];
+  let selectedPlatforms = validPlatforms;
+  if (platforms !== undefined) {
+    if (!Array.isArray(platforms) || platforms.length === 0) {
+      return { valid: false, error: 'Field "platforms" must be a non-empty array' };
+    }
+    for (const p of platforms) {
+      if (!validPlatforms.includes(p)) {
+        return { valid: false, error: `Invalid platform: "${p}". Supported platforms: ${validPlatforms.join(', ')}` };
+      }
+    }
+    selectedPlatforms = [...new Set(platforms)];
+  }
+
+  let parsedLimit = 10;
+  if (limit !== undefined) {
+    if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 25) {
+      return { valid: false, error: 'Field "limit" must be an integer between 1 and 25' };
+    }
+    parsedLimit = limit;
+  }
+
+  return {
+    valid: true,
+    params: {
+      query: trimmed,
+      platforms: selectedPlatforms,
+      limit: parsedLimit
+    }
+  };
+}
+
+export function extractPainPointIndicators(text) {
+  if (!text || typeof text !== 'string') return [];
+  const lower = text.toLowerCase();
+  const triggers = [
+    { phrase: 'frustrated', tag: 'frustration' },
+    { phrase: 'frustrating', tag: 'frustration' },
+    { phrase: 'wish there was', tag: 'feature_gap' },
+    { phrase: 'hard to', tag: 'friction' },
+    { phrase: 'impossible to', tag: 'blocker' },
+    { phrase: 'struggling with', tag: 'usability' },
+    { phrase: 'tired of', tag: 'burnout' },
+    { phrase: 'pain point', tag: 'explicit_pain' },
+    { phrase: 'broken', tag: 'reliability' },
+    { phrase: 'slow', tag: 'performance' },
+    { phrase: 'expensive', tag: 'pricing' },
+    { phrase: 'overhead', tag: 'complexity' }
+  ];
+
+  const detected = [];
+  for (const t of triggers) {
+    if (lower.includes(t.phrase)) {
+      detected.push(t.tag);
+    }
+  }
+  return [...new Set(detected)];
+}
+
+export function computeDemandIntensity(items) {
+  if (!items || items.length === 0) return 0;
+  let score = 0;
+  for (const item of items) {
+    // base signal per relevant post
+    score += 5;
+    // engagement weighting
+    const likes = item.likes || item.points || 0;
+    const comments = item.comments || 0;
+    score += Math.min(20, Math.floor(likes / 10));
+    score += Math.min(30, Math.floor(comments / 5));
+    // pain indicators boost
+    if (item.pain_points && item.pain_points.length > 0) {
+      score += item.pain_points.length * 4;
+    }
+  }
+  // normalize to 0-100 scale
+  return Math.min(100, Math.max(0, score));
+}
+
+export function normalizeRedditPost(post) {
+  const painPoints = extractPainPointIndicators(`${post.title} ${post.text || ''}`);
+  return {
+    platform: 'reddit',
+    id: post.id,
+    title: post.title,
+    snippet: (post.text || '').slice(0, 300),
+    url: post.url,
+    author: post.author?.handle || 'anonymous',
+    subreddit: post.subreddit,
+    likes: post.likes || 0,
+    comments: post.comments || 0,
+    posted_at: post.postedAt || null,
+    pain_points: painPoints
+  };
+}
+
+export function normalizeHnStory(story) {
+  const painPoints = extractPainPointIndicators(`${story.title} ${story.text || ''}`);
+  return {
+    platform: 'hackernews',
+    id: String(story.id),
+    title: story.title,
+    snippet: (story.text || '').slice(0, 300),
+    url: story.url || story.permalink,
+    author: story.author || 'anonymous',
+    points: story.points || 0,
+    comments: story.comments || 0,
+    created_at_utc: story.createdUtc || null,
+    pain_points: painPoints
+  };
+}
+
+export function normalizeXTweet(tweet) {
+  const painPoints = extractPainPointIndicators(tweet.text || '');
+  return {
+    platform: 'x',
+    id: tweet.id,
+    title: (tweet.text || '').slice(0, 80),
+    snippet: (tweet.text || '').slice(0, 300),
+    url: tweet.url,
+    author: tweet.author || 'anonymous',
+    likes: tweet.likes || 0,
+    reposts: tweet.reposts || 0,
+    comments: tweet.comments || 0,
+    posted_at: tweet.postedAt || null,
+    pain_points: painPoints
+  };
+}

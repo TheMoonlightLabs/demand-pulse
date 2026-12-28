@@ -522,7 +522,11 @@ function extractPainPointTags(text) {
     { phrase: 'cross-tool shadowing', tag: 'mcp_security' },
     { phrase: 'description poisoning', tag: 'mcp_security' },
     { phrase: 'rug-pull', tag: 'mcp_security' },
-    { phrase: 'annotation spoofing', tag: 'mcp_security' }
+    { phrase: 'annotation spoofing', tag: 'mcp_security' },
+    { phrase: 'oauth', tag: 'oauth_security' },
+    { phrase: 'pkce', tag: 'oauth_security' },
+    { phrase: 'downgrade', tag: 'oauth_security' },
+    { phrase: 'rfc 9728', tag: 'oauth_security' }
   ];
   const found = [];
   for (const t of triggers) {
@@ -765,6 +769,136 @@ export default {
           ...corsHeaders,
           'Content-Type': 'application/json',
           'Cache-Control': 'public, max-age=180'
+        }
+      });
+    }
+
+    // sig-011: POST /api/mcp/oauth-audit
+    if (url.pathname === '/api/mcp/oauth-audit') {
+      if (method !== 'POST') {
+        return new Response(JSON.stringify({ ok: false, error: 'Method Not Allowed' }), {
+          status: 405,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      let body;
+      try {
+        body = await request.json();
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: 'Invalid JSON body' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return new Response(JSON.stringify({ ok: false, error: 'Body must be an object' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      // If wrapped in input, unwrap
+      const auditInput = body.input && typeof body.input === 'object' ? body.input : body;
+
+      const ruleIds = new Set();
+      const findings = [];
+
+      const {
+        mcp_url,
+        unauth_status,
+        www_authenticate,
+        prm_status,
+        prm,
+        as_metadata
+      } = auditInput;
+
+      // 1. Check RFC 9728 Protected Resource Metadata (PRM)
+      const hasPrmHeader = typeof www_authenticate === 'string' && www_authenticate.includes('resource_metadata=');
+      const prmOk = prm_status === 200 && prm && typeof prm === 'object';
+
+      if (!hasPrmHeader || !prmOk) {
+        ruleIds.add('MCP_OAUTH_MISSING_PRM');
+        findings.push({
+          rule_id: 'MCP_OAUTH_MISSING_PRM',
+          severity: 'CRITICAL',
+          reason: 'Server omits RFC 9728 resource_metadata in WWW-Authenticate header or PRM endpoint is unavailable'
+        });
+      }
+
+      // 2. Check AS Metadata & Insecure Issuer (cleartext http://)
+      if (prm && Array.isArray(prm.authorization_servers)) {
+        for (const authServer of prm.authorization_servers) {
+          if (typeof authServer === 'string' && authServer.startsWith('http://') && !authServer.includes('localhost') && !authServer.includes('127.0.0.1')) {
+            ruleIds.add('MCP_OAUTH_INSECURE_ISSUER');
+            findings.push({
+              rule_id: 'MCP_OAUTH_INSECURE_ISSUER',
+              severity: 'CRITICAL',
+              reason: `PRM references insecure non-localhost cleartext HTTP authorization server: ${authServer}`
+            });
+          }
+        }
+      }
+
+      if (as_metadata && typeof as_metadata === 'object') {
+        const issuer = as_metadata.issuer || '';
+        const tokenEndpoint = as_metadata.token_endpoint || '';
+        if (
+          (issuer.startsWith('http://') && !issuer.includes('localhost') && !issuer.includes('127.0.0.1')) ||
+          (tokenEndpoint.startsWith('http://') && !tokenEndpoint.includes('localhost') && !tokenEndpoint.includes('127.0.0.1'))
+        ) {
+          ruleIds.add('MCP_OAUTH_INSECURE_ISSUER');
+          findings.push({
+            rule_id: 'MCP_OAUTH_INSECURE_ISSUER',
+            severity: 'CRITICAL',
+            reason: 'Authorization server metadata advertises insecure cleartext HTTP issuer or token endpoint'
+          });
+        }
+
+        // 3. Check PKCE downgrade: OAuth 2.1 forbids 'plain' PKCE
+        const challengeMethods = Array.isArray(as_metadata.code_challenge_methods_supported)
+          ? as_metadata.code_challenge_methods_supported
+          : [];
+        if (challengeMethods.includes('plain')) {
+          ruleIds.add('MCP_OAUTH_PKCE_PLAIN');
+          findings.push({
+            rule_id: 'MCP_OAUTH_PKCE_PLAIN',
+            severity: 'HIGH',
+            reason: 'Authorization server advertises forbidden "plain" PKCE code_challenge_method alongside S256'
+          });
+        }
+
+        // 4. Check RFC 8707 Resource Indicators
+        if (as_metadata.resource_indicators_supported !== true) {
+          ruleIds.add('MCP_OAUTH_NO_RESOURCE_INDICATOR');
+          findings.push({
+            rule_id: 'MCP_OAUTH_NO_RESOURCE_INDICATOR',
+            severity: 'HIGH',
+            reason: 'Authorization server omits RFC 8707 resource_indicators_supported, enabling audience-less token replay'
+          });
+        }
+      }
+
+      const compliant = ruleIds.size === 0;
+      let severity = 'NONE';
+      if (ruleIds.has('MCP_OAUTH_MISSING_PRM') || ruleIds.has('MCP_OAUTH_INSECURE_ISSUER')) {
+        severity = 'CRITICAL';
+      } else if (!compliant) {
+        severity = 'HIGH';
+      }
+
+      return new Response(JSON.stringify({
+        ok: true,
+        compliant,
+        severity,
+        rule_ids: Array.from(ruleIds),
+        findings
+      }), {
+        status: 200,
+        headers: {
+          ...corsHeaders,
+          'Content-Type': 'application/json'
         }
       });
     }

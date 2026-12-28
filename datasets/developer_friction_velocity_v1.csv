@@ -1,0 +1,9 @@
+category,label,search_query,hn_stories,gh_issues,discussion_signals
+"agent_protocols","MCP Protocol & Context Bloat","model context protocol error",5,5,308
+"agent_protocols","MCP Daemon & Transport Failures","mcp connection refused",5,5,191
+"edge_workers","Edge Worker JSON & Null Parsing 1101","cloudflare workers typeof null 1101",0,5,18
+"edge_workers","Edge Worker Memory & Payload Spikes","cloudflare workers memory limit exceeded",0,5,14
+"llm_evals","Prediction Calibration & Scoring Drift","brier score calibration autonomous agents",0,5,648
+"security_ssrf","Agent Tool SSRF & Redirect Hops","agent ssrf dns rebinding redirect",2,5,9
+"micropayments","HTTP 402 & Agent Settlement Latency","x402 eip-3009 payment required",1,5,3
+"ci_secrets","CI Actions Transformed Secret Leaks","github actions add-mask transformed secret leak",0,5,1711

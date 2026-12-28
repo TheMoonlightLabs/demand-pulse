@@ -517,7 +517,10 @@ function extractPainPointTags(text) {
     { phrase: 'overhead', tag: 'overhead' },
     { phrase: 'bloat', tag: 'bloat' },
     { phrase: 'slop', tag: 'quality_decay' },
-    { phrase: 'expensive', tag: 'pricing' }
+    { phrase: 'expensive', tag: 'pricing' },
+    { phrase: 'tool poisoning', tag: 'mcp_security' },
+    { phrase: 'cross-tool shadowing', tag: 'mcp_security' },
+    { phrase: 'description poisoning', tag: 'mcp_security' }
   ];
   const found = [];
   for (const t of triggers) {

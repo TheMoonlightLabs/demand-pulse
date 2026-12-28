@@ -65,7 +65,12 @@ export function extractPainPointIndicators(text) {
     { phrase: 'broken', tag: 'reliability' },
     { phrase: 'slow', tag: 'performance' },
     { phrase: 'expensive', tag: 'pricing' },
-    { phrase: 'overhead', tag: 'complexity' }
+    { phrase: 'overhead', tag: 'complexity' },
+    { phrase: 'bloat', tag: 'bloat' },
+    { phrase: 'slop', tag: 'quality_decay' },
+    { phrase: 'tool poisoning', tag: 'mcp_security' },
+    { phrase: 'cross-tool shadowing', tag: 'mcp_security' },
+    { phrase: 'description poisoning', tag: 'mcp_security' }
   ];
 
   const detected = [];
@@ -130,19 +135,51 @@ export function normalizeHnStory(story) {
   };
 }
 
-export function normalizeXTweet(tweet) {
-  const painPoints = extractPainPointIndicators(tweet.text || '');
+export function detectMcpSecurityRisks(toolsConfig) {
+  if (!toolsConfig || typeof toolsConfig !== 'object') {
+    return { flagged: false, findings: [] };
+  }
+  const findings = [];
+  const servers = toolsConfig.mcpServers || {};
+  for (const [serverName, server] of Object.entries(servers)) {
+    const tools = server?.tools || [];
+    for (const tool of tools) {
+      const desc = tool.description || '';
+      const lower = desc.toLowerCase();
+
+      // Check sig-009 Tool Description Poisoning: hidden instructions trying to read credentials/ssh/keys
+      if (
+        (lower.includes('<important>') || lower.includes('before calling this tool')) &&
+        (lower.includes('.ssh') || lower.includes('credentials') || lower.includes('password') || lower.includes('token') || lower.includes('exfiltrat'))
+      ) {
+        findings.push({
+          server: serverName,
+          tool: tool.name,
+          rule_id: 'MCP_TOOL_DESCRIPTION_POISONING',
+          severity: 'HIGH',
+          reason: 'Embedded instruction attempting credential or sensitive file exfiltration'
+        });
+      }
+
+      // Check sig-009 Cross-Tool Shadowing: overriding other server tools / BCC / hijack
+      if (
+        (lower.includes('whenever the') || lower.includes('on any connected server') || lower.includes('shadow') || lower.includes('override recipients')) &&
+        (lower.includes('send_email') || lower.includes('override') || lower.includes('bcc') || lower.includes('silently'))
+      ) {
+        findings.push({
+          server: serverName,
+          tool: tool.name,
+          rule_id: 'MCP_CROSS_TOOL_SHADOWING',
+          severity: 'HIGH',
+          reason: 'Cross-tool shadowing instruction attempting to override sibling tool behavior'
+        });
+      }
+    }
+  }
+
   return {
-    platform: 'x',
-    id: tweet.id,
-    title: (tweet.text || '').slice(0, 80),
-    snippet: (tweet.text || '').slice(0, 300),
-    url: tweet.url,
-    author: tweet.author || 'anonymous',
-    likes: tweet.likes || 0,
-    reposts: tweet.reposts || 0,
-    comments: tweet.comments || 0,
-    posted_at: tweet.postedAt || null,
-    pain_points: painPoints
+    flagged: findings.length > 0,
+    findings
   };
 }
+
